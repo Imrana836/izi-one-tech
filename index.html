@@ -1,0 +1,831 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Smartphone, Monitor, Moon, Sun, Send, Clock, CheckCircle2, 
+  FileText, UploadCloud, MessageSquare, Phone, MapPin, Search, 
+  Plus, ArrowRight, Download, Share2, Bell, Shield, ChevronRight, 
+  Printer, Sparkles, RefreshCw, AlertCircle, Copy, Check, Camera,
+  Briefcase, GraduationCap, FileCheck, Layers, HelpCircle, Navigation
+} from 'lucide-react';
+
+export default function App() {
+  // Device & Theme State
+  const [devicePlatform, setDevicePlatform] = useState('ios'); // 'ios' | 'android'
+  const [darkMode, setDarkMode] = useState(false);
+  const [activeTab, setActiveTab] = useState('order'); // 'order' | 'track' | 'history' | 'services'
+  
+  // Notification State
+  const [notification, setNotification] = useState(null);
+
+  // Form State
+  const [serviceCategory, setServiceCategory] = useState('printing');
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [deliveryType, setDeliveryType] = useState('pickup'); // 'pickup' | 'delivery'
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [copies, setCopies] = useState(1);
+  const [paperType, setPaperType] = useState('a4_bw');
+  const [notes, setNotes] = useState('');
+  const [uploadedFiles, setUploadedFiles] = useState([]);
+
+  // Tracker State
+  const [trackingInput, setTrackingInput] = useState('');
+  const [trackedOrder, setTrackedOrder] = useState(null);
+  const [copiedId, setCopiedId] = useState(false);
+
+  // Active Receipts & History
+  const [orders, setOrders] = useState([
+    {
+      id: 'IZI-8921',
+      date: '2026-10-28 14:30',
+      customer: 'Abubakar Usman',
+      phone: '08012345678',
+      service: 'NYSC Online Registration & Document Upload',
+      amount: 3500,
+      status: 'Ready',
+      step: 3, // 0: Submitted, 1: Processing, 2: Printing/Typesetting, 3: Ready, 4: Delivered
+      filesCount: 4,
+      deliveryType: 'pickup',
+      deliveryAddress: 'Main Campus Gate Pickup'
+    },
+    {
+      id: 'IZI-4410',
+      date: '2026-10-30 09:15',
+      customer: 'Blessing Okon',
+      phone: '08198765432',
+      service: 'CAC Business Name Registration',
+      amount: 15000,
+      status: 'Processing',
+      step: 1,
+      filesCount: 2,
+      deliveryType: 'delivery',
+      deliveryAddress: 'Suite 12, Commercial Complex, Samaru, Zaria'
+    }
+  ]);
+
+  // Selected receipt for modal preview
+  const [selectedReceipt, setSelectedReceipt] = useState(null);
+
+  // Services Catalog
+  const servicesList = [
+    { id: 'printing', name: 'Document Printing & Copying', basePrice: 100, icon: Printer, unit: 'per page' },
+    { id: 'nysc', name: 'NYSC Registration / Re-mobilization', basePrice: 3000, icon: GraduationCap, unit: 'flat fee' },
+    { id: 'cac', name: 'CAC Business Name / Company Reg.', basePrice: 15000, icon: Briefcase, unit: 'full service' },
+    { id: 'online_app', name: 'Online Application (JAMB/Job Portal)', basePrice: 2000, icon: FileCheck, unit: 'per form' },
+    { id: 'graphic', name: 'Flyer, Poster & Graphics Design', basePrice: 5000, icon: Sparkles, unit: 'design' },
+    { id: 'scanning', name: 'High-Res Scanning & Document Edit', basePrice: 200, icon: UploadCloud, unit: 'per page' }
+  ];
+
+  // Calculated estimated price
+  const calculateTotal = () => {
+    const selectedService = servicesList.find(s => s.id === serviceCategory);
+    let base = selectedService ? selectedService.basePrice : 100;
+    
+    if (serviceCategory === 'printing' || serviceCategory === 'scanning') {
+      if (paperType === 'a4_color') base = 300;
+      if (paperType === 'glossy') base = 500;
+      return base * (copies || 1);
+    }
+    
+    if (deliveryType === 'delivery') {
+      base += 1000; // Standard local delivery fee
+    }
+    
+    return base;
+  };
+
+  const triggerNotification = (msg) => {
+    setNotification(msg);
+    setTimeout(() => {
+      setNotification(null);
+    }, 4000);
+  };
+
+  // Mock File Upload
+  const handleFileUpload = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length > 0) {
+      const names = files.map(f => f.name);
+      setUploadedFiles(prev => [...prev, ...names]);
+      triggerNotification(`Attached ${files.length} file(s) successfully!`);
+    }
+  };
+
+  // Submit Job
+  const handleSubmitJob = (e) => {
+    e.preventDefault();
+    if (!customerName || !customerPhone) {
+      alert('Please fill in your name and phone number.');
+      return;
+    }
+
+    const randomId = 'IZI-' + Math.floor(1000 + Math.random() * 9000);
+    const selectedServiceObj = servicesList.find(s => s.id === serviceCategory);
+    
+    const newOrder = {
+      id: randomId,
+      date: new Date().toLocaleString(),
+      customer: customerName,
+      phone: customerPhone,
+      service: selectedServiceObj ? selectedServiceObj.name : 'General Task',
+      amount: calculateTotal(),
+      status: 'Submitted',
+      step: 0,
+      filesCount: uploadedFiles.length || 1,
+      deliveryType,
+      deliveryAddress: deliveryType === 'delivery' ? deliveryAddress : 'In-Store Pickup',
+      notes
+    };
+
+    setOrders([newOrder, ...orders]);
+    setTrackedOrder(newOrder);
+    setTrackingInput(randomId);
+
+    // Notification
+    triggerNotification(`Order ${randomId} placed successfully!`);
+
+    // Reset Form
+    setNotes('');
+    setUploadedFiles([]);
+    
+    // Switch to Tracking View
+    setActiveTab('track');
+  };
+
+  // Open WhatsApp with prefilled message
+  const openWhatsApp = (order) => {
+    const text = `Hello IZI ONE TECHNOLOGIES SERVICE!%0A%0AI just placed an order on your mobile app.%0A*Tracking ID:* ${order.id}%0A*Name:* ${order.customer}%0A*Service:* ${order.service}%0A*Total Amount:* ₦${order.amount.toLocaleString()}%0A*Delivery:* ${order.deliveryType.toUpperCase()} (${order.deliveryAddress})%0A%0APlease process my work. Thank you!`;
+    window.open(`https://wa.me/2348059965471?text=${text}`, '_blank');
+  };
+
+  // Search Order
+  const handleSearchOrder = (e) => {
+    e.preventDefault();
+    const found = orders.find(o => o.id.toLowerCase() === trackingInput.trim().toLowerCase());
+    if (found) {
+      setTrackedOrder(found);
+    } else {
+      setTrackedOrder(null);
+      triggerNotification('Tracking ID not found. Check ID or place a new job.');
+    }
+  };
+
+  // Copy tracking ID
+  const copyTrackingId = (id) => {
+    navigator.clipboard.writeText(id);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 2000);
+  };
+
+  return (
+    <div className={`min-h-screen w-full font-sans transition-colors duration-300 ${darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-800'} flex flex-col items-center justify-start p-2 sm:p-6`}>
+      
+      {/* TOP CONTROL & PLATFORM TOGGLE BAR (Outside mobile screen) */}
+      <header className="w-full max-w-4xl mb-4 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-black text-lg shadow-md">
+            IZ
+          </div>
+          <div>
+            <h1 className="font-bold text-base sm:text-lg leading-tight text-slate-900 dark:text-white">
+              IZI ONE TECHNOLOGIES SERVICE
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Cyber Cafe Mobile Hub & Work Submission</p>
+          </div>
+        </div>
+
+        {/* Controls: Platform Toggle & Theme Toggle */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* iOS / Android Toggle */}
+          <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <button
+              onClick={() => setDevicePlatform('ios')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                devicePlatform === 'ios'
+                  ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" /> iOS
+            </button>
+            <button
+              onClick={() => setDevicePlatform('android')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                devicePlatform === 'android'
+                  ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5" /> Android
+            </button>
+          </div>
+
+          {/* Dark Mode Toggle */}
+          <button
+            onClick={() => setDarkMode(!darkMode)}
+            className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+            title="Toggle Dark Mode"
+          >
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+          </button>
+        </div>
+      </header>
+
+      {/* DEVICE FRAME CONTAINER */}
+      <div className={`relative transition-all duration-300 w-full max-w-[420px] ${
+        devicePlatform === 'ios' 
+          ? 'rounded-[50px] p-3.5 border-[10px] border-slate-800 dark:border-slate-700 bg-slate-900 shadow-2xl ring-1 ring-slate-900/10' 
+          : 'rounded-[36px] p-2.5 border-[8px] border-slate-800 dark:border-slate-700 bg-slate-900 shadow-2xl'
+      }`}>
+        
+        {/* iOS Dynamic Island / Notch */}
+        {devicePlatform === 'ios' && (
+          <div className="absolute top-5 left-1/2 -translate-x-1/2 w-28 h-6 bg-black rounded-full z-50 flex items-center justify-between px-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-800"></div>
+            <div className="w-2.5 h-2.5 rounded-full bg-blue-900/40"></div>
+          </div>
+        )}
+
+        {/* Android Punch Hole Camera */}
+        {devicePlatform === 'android' && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 w-4 h-4 bg-black rounded-full z-50 border border-slate-800"></div>
+        )}
+
+        {/* MOBILE SCREEN INNER CONTENT */}
+        <div className={`relative w-full h-[760px] overflow-hidden flex flex-col ${
+          devicePlatform === 'ios' ? 'rounded-[38px]' : 'rounded-[28px]'
+        } ${darkMode ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+          
+          {/* SIMULATED PUSH NOTIFICATION POPUP */}
+          {notification && (
+            <div className="absolute top-10 left-3 right-3 z-50 bg-slate-900/90 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-xl border border-emerald-500/30 flex items-start gap-3 animate-bounce">
+              <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+                <Bell className="w-4 h-4" />
+              </div>
+              <div className="flex-1 text-xs">
+                <p className="font-semibold text-emerald-400">IZI ONE Alert</p>
+                <p className="text-slate-200 mt-0.5">{notification}</p>
+              </div>
+            </div>
+          )}
+
+          {/* STATUS BAR */}
+          <div className="pt-3 px-6 pb-2 flex justify-between items-center text-[11px] font-medium opacity-80 z-40 select-none">
+            <span>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px]">5G</span>
+              <div className="w-5 h-2.5 border border-current rounded-sm p-0.5 flex items-center">
+                <div className="h-full w-full bg-current rounded-xs"></div>
+              </div>
+            </div>
+          </div>
+
+          {/* MOBILE APP HEADER */}
+          <div className="px-4 py-3 bg-emerald-700 dark:bg-emerald-800 text-white flex items-center justify-between shadow-md z-30">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-white/20 backdrop-blur flex items-center justify-center font-black text-sm">
+                IZ
+              </div>
+              <div>
+                <h2 className="font-bold text-xs tracking-wide uppercase">IZI ONE Cyber Cafe</h2>
+                <p className="text-[10px] text-emerald-100">Fast & Reliable Online Services</p>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => openWhatsApp({ customer: 'Customer', id: 'Enquiry', service: 'General', amount: 0, deliveryType: 'general', deliveryAddress: 'N/A' })}
+              className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-semibold rounded-full flex items-center gap-1 shadow-sm transition"
+            >
+              <MessageSquare className="w-3 h-3" /> WhatsApp
+            </button>
+          </div>
+
+          {/* SCROLLABLE APP BODY CONTENT */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-20 scrollbar-none">
+            
+            {/* TAB 1: ORDER ONLINE JOB */}
+            {activeTab === 'order' && (
+              <div className="space-y-4 animate-fadeIn">
+                {/* Banner Card */}
+                <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-4 rounded-2xl shadow-md relative overflow-hidden">
+                  <div className="relative z-10">
+                    <span className="bg-white/20 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
+                      Send Work Online
+                    </span>
+                    <h3 className="text-base font-bold mt-1">Don't Wait in Line!</h3>
+                    <p className="text-xs text-emerald-100 mt-1">
+                      Upload your documents, specify instructions, and pick up or get delivered.
+                    </p>
+                  </div>
+                  <Sparkles className="absolute -right-2 -bottom-2 w-20 h-20 text-white/10 pointer-events-none" />
+                </div>
+
+                {/* Form Card */}
+                <form onSubmit={handleSubmitJob} className={`p-4 rounded-2xl border ${darkMode ? 'bg-slate-800/80 border-slate-700' : 'bg-white border-slate-200'} shadow-sm space-y-3.5`}>
+                  <h4 className="font-bold text-xs uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                    <Plus className="w-4 h-4" /> Select Service & Details
+                  </h4>
+
+                  {/* Customer Info */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Your Name *</label>
+                      <input 
+                        type="text" 
+                        required
+                        placeholder="e.g. John Doe" 
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        className={`w-full px-3 py-2 text-xs rounded-xl border ${darkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'} focus:ring-2 focus:ring-emerald-500 outline-none`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Phone Number *</label>
+                      <input 
+                        type="tel" 
+                        required
+                        placeholder="08012345678" 
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        className={`w-full px-3 py-2 text-xs rounded-xl border ${darkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'} focus:ring-2 focus:ring-emerald-500 outline-none`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Service Selector */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Service Required</label>
+                    <select 
+                      value={serviceCategory}
+                      onChange={(e) => setServiceCategory(e.target.value)}
+                      className={`w-full px-3 py-2 text-xs rounded-xl border ${darkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'} focus:ring-2 focus:ring-emerald-500 outline-none font-medium`}
+                    >
+                      {servicesList.map(s => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} (~₦{s.basePrice})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Specific options for printing */}
+                  {(serviceCategory === 'printing' || serviceCategory === 'scanning') && (
+                    <div className="p-3 bg-slate-100 dark:bg-slate-900/60 rounded-xl space-y-2 text-xs border border-slate-200 dark:border-slate-800">
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500">Print Type:</span>
+                        <select 
+                          value={paperType} 
+                          onChange={(e) => setPaperType(e.target.value)}
+                          className="bg-white dark:bg-slate-800 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700"
+                        >
+                          <option value="a4_bw">A4 Black & White (₦50)</option>
+                          <option value="a4_color">A4 Color (₦200)</option>
+                          <option value="glossy">Glossy Photo Paper (₦500)</option>
+                        </select>
+                      </div>
+
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500">Number of Copies:</span>
+                        <div className="flex items-center gap-2">
+                          <button 
+                            type="button" 
+                            onClick={() => setCopies(Math.max(1, copies - 1))}
+                            className="w-6 h-6 bg-slate-200 dark:bg-slate-700 rounded-lg flex items-center justify-center font-bold"
+                          >-</button>
+                          <span className="font-semibold">{copies}</span>
+                          <button 
+                            type="button" 
+                            onClick={() => setCopies(copies + 1)}
+                            className="w-6 h-6 bg-slate-200 dark:bg-slate-700 rounded-lg flex items-center justify-center font-bold"
+                          >+</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Upload File Section */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Attach Files / Images</label>
+                    <label className={`flex flex-col items-center justify-center p-3 border-2 border-dashed rounded-xl cursor-pointer transition ${
+                      darkMode ? 'border-slate-700 hover:border-emerald-500 bg-slate-900/40' : 'border-slate-300 hover:border-emerald-500 bg-slate-50'
+                    }`}>
+                      <UploadCloud className="w-5 h-5 text-emerald-500 mb-1" />
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Tap to upload documents / photos</span>
+                      <span className="text-[9px] text-slate-400">PDF, Word, JPG, PNG supported</span>
+                      <input type="file" multiple onChange={handleFileUpload} className="hidden" />
+                    </label>
+
+                    {uploadedFiles.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        {uploadedFiles.map((fname, i) => (
+                          <div key={i} className="text-[10px] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-md flex items-center justify-between border border-emerald-200 dark:border-emerald-800">
+                            <span className="truncate max-w-[200px]">{fname}</span>
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Detailed Instructions */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Detailed Instructions / Task Notes</label>
+                    <textarea 
+                      rows={2}
+                      placeholder="Specify page numbers, typing details, CAC business names, or special requirements..."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className={`w-full px-3 py-2 text-xs rounded-xl border ${darkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'} focus:ring-2 focus:ring-emerald-500 outline-none resize-none`}
+                    ></textarea>
+                  </div>
+
+                  {/* Delivery Mode Toggle */}
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">Fulfilment Option</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryType('pickup')}
+                        className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                          deliveryType === 'pickup'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                        }`}
+                      >
+                        <MapPin className="w-3.5 h-3.5" /> Self Pickup
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryType('delivery')}
+                        className={`py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                          deliveryType === 'delivery'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                        }`}
+                      >
+                        <Navigation className="w-3.5 h-3.5" /> Door Delivery
+                      </button>
+                    </div>
+
+                    {deliveryType === 'delivery' && (
+                      <input 
+                        type="text"
+                        placeholder="Enter your hostel, office or house address..."
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        className={`mt-2 w-full px-3 py-2 text-xs rounded-xl border ${darkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-slate-50 border-slate-300'} focus:ring-2 focus:ring-emerald-500 outline-none`}
+                      />
+                    )}
+                  </div>
+
+                  {/* Pricing Summary */}
+                  <div className="p-3 rounded-xl bg-slate-900 text-white flex items-center justify-between">
+                    <div>
+                      <p className="text-[10px] text-slate-400">Estimated Total:</p>
+                      <p className="text-lg font-black text-emerald-400">₦{calculateTotal().toLocaleString()}</p>
+                    </div>
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-xs font-bold rounded-xl shadow-lg flex items-center gap-1.5 transition active:scale-95"
+                    >
+                      Submit Job <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* TAB 2: LIVE JOB TRACKER */}
+            {activeTab === 'track' && (
+              <div className="space-y-4 animate-fadeIn">
+                {/* Search Box */}
+                <form onSubmit={handleSearchOrder} className={`p-3 rounded-2xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm flex items-center gap-2`}>
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <input 
+                    type="text" 
+                    placeholder="Enter Tracking ID (e.g. IZI-8921)..." 
+                    value={trackingInput}
+                    onChange={(e) => setTrackingInput(e.target.value)}
+                    className="flex-1 bg-transparent border-none text-xs outline-none"
+                  />
+                  <button type="submit" className="px-3 py-1.5 bg-emerald-600 text-white font-semibold text-xs rounded-xl shadow">
+                    Track
+                  </button>
+                </form>
+
+                {/* Tracked Order Result Card */}
+                {trackedOrder ? (
+                  <div className={`p-4 rounded-2xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm space-y-4`}>
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
+                      <div>
+                        <span className="text-[10px] text-slate-400 block">Tracking ID</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">{trackedOrder.id}</span>
+                          <button onClick={() => copyTrackingId(trackedOrder.id)} className="text-slate-400 hover:text-slate-600">
+                            {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                        trackedOrder.status === 'Ready' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                      }`}>
+                        {trackedOrder.status}
+                      </span>
+                    </div>
+
+                    {/* Progress Stepper */}
+                    <div>
+                      <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Live Progress</h5>
+                      <div className="space-y-3 relative pl-4 border-l-2 border-slate-200 dark:border-slate-700">
+                        {[
+                          { title: 'Job Submitted', desc: 'Received online by staff' },
+                          { title: 'In Processing', desc: 'Typesetting or online registration underway' },
+                          { title: 'Printing / Verification', desc: 'Quality check and hardcopy print' },
+                          { title: 'Ready for Pickup / Delivery', desc: 'Work completed successfully' }
+                        ].map((st, idx) => (
+                          <div key={idx} className="relative">
+                            <div className={`absolute -left-[21px] top-0.5 w-3 h-3 rounded-full border-2 ${
+                              idx <= trackedOrder.step 
+                                ? 'bg-emerald-500 border-emerald-500 text-white' 
+                                : 'bg-slate-300 dark:bg-slate-700 border-slate-300 dark:border-slate-700'
+                            }`} />
+                            <p className={`text-xs font-semibold ${idx <= trackedOrder.step ? 'text-slate-900 dark:text-white' : 'text-slate-400'}`}>
+                              {st.title}
+                            </p>
+                            <p className="text-[10px] text-slate-400">{st.desc}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Details Summary */}
+                    <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                      <div className="flex justify-between">
+                        <span>Customer:</span>
+                        <span className="font-semibold text-slate-900 dark:text-white">{trackedOrder.customer}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Service:</span>
+                        <span className="font-semibold text-slate-900 dark:text-white">{trackedOrder.service}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Fulfilment:</span>
+                        <span className="font-semibold text-slate-900 dark:text-white capitalize">{trackedOrder.deliveryType} ({trackedOrder.deliveryAddress})</span>
+                      </div>
+                      <div className="flex justify-between pt-1 border-t border-slate-200 dark:border-slate-800 font-bold text-slate-900 dark:text-white">
+                        <span>Amount Due:</span>
+                        <span className="text-emerald-600 dark:text-emerald-400">₦{trackedOrder.amount.toLocaleString()}</span>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button 
+                        onClick={() => openWhatsApp(trackedOrder)}
+                        className="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" /> Chat Operator
+                      </button>
+
+                      <button 
+                        onClick={() => setSelectedReceipt(trackedOrder)}
+                        className="py-2 px-3 bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+                      >
+                        <FileText className="w-3.5 h-3.5" /> View Receipt
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-8 text-center text-slate-400 space-y-2 border border-dashed rounded-2xl">
+                    <Search className="w-8 h-8 mx-auto opacity-40" />
+                    <p className="text-xs">Enter a Tracking ID above or submit a job to monitor live status.</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: ORDER HISTORY & RECEIPTS */}
+            {activeTab === 'history' && (
+              <div className="space-y-3 animate-fadeIn">
+                <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400 px-1">Your Order History</h4>
+                {orders.map((ord) => (
+                  <div 
+                    key={ord.id}
+                    className={`p-3.5 rounded-2xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm space-y-2 hover:border-emerald-500 transition`}
+                  >
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <span className="font-mono font-bold text-xs text-emerald-600 dark:text-emerald-400">{ord.id}</span>
+                        <h5 className="font-bold text-xs text-slate-900 dark:text-white mt-0.5">{ord.service}</h5>
+                        <p className="text-[10px] text-slate-400">{ord.date}</p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                        ord.status === 'Ready' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-700'
+                      }`}>
+                        {ord.status}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
+                      <span className="font-bold text-slate-900 dark:text-white">₦{ord.amount.toLocaleString()}</span>
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={() => { setTrackedOrder(ord); setTrackingInput(ord.id); setActiveTab('track'); }}
+                          className="px-2.5 py-1 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-semibold rounded-lg"
+                        >
+                          Track
+                        </button>
+                        <button 
+                          onClick={() => setSelectedReceipt(ord)}
+                          className="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-semibold rounded-lg flex items-center gap-1"
+                        >
+                          <FileText className="w-3 h-3" /> Receipt
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* TAB 4: SERVICES & PRICING GUIDE */}
+            {activeTab === 'services' && (
+              <div className="space-y-3 animate-fadeIn">
+                <div className="p-3 rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-800 text-white shadow-sm">
+                  <h4 className="font-bold text-xs">Services & Price List</h4>
+                  <p className="text-[10px] text-emerald-100">Transparent pricing for online and walk-in clients.</p>
+                </div>
+
+                <div className="space-y-2">
+                  {servicesList.map((svc) => {
+                    const IconComp = svc.icon;
+                    return (
+                      <div key={svc.id} className={`p-3 rounded-xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'} shadow-sm flex items-center gap-3`}>
+                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                          <IconComp className="w-5 h-5" />
+                        </div>
+                        <div className="flex-1">
+                          <h5 className="font-bold text-xs text-slate-900 dark:text-white">{svc.name}</h5>
+                          <p className="text-[10px] text-slate-400">Starts from ₦{svc.basePrice} ({svc.unit})</p>
+                        </div>
+                        <button 
+                          onClick={() => { setServiceCategory(svc.id); setActiveTab('order'); }}
+                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded-lg"
+                        >
+                          Order
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Contact & Location Box */}
+                <div className={`p-3.5 rounded-2xl border ${darkMode ? 'bg-slate-800/60 border-slate-700' : 'bg-emerald-50 border-emerald-100'} text-xs space-y-2`}>
+                  <p className="font-bold text-emerald-700 dark:text-emerald-300">IZI ONE TECHNOLOGIES SERVICE</p>
+                  <p className="text-slate-600 dark:text-slate-300 text-[11px] flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-emerald-600" /> Phone / WhatsApp: 08022102265
+                  </p>
+                  <p className="text-slate-600 dark:text-slate-300 text-[11px] flex items-start gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />POLY/OPPOSITE SMALL GATE
+                  </p>
+                </div>
+              </div>
+            )}
+
+          </div>
+
+          {/* BOTTOM TAB NAVIGATION BAR */}
+          <div className={`absolute bottom-0 left-0 right-0 py-2.5 px-4 ${
+            darkMode ? 'bg-slate-900/95 border-slate-800' : 'bg-white/95 border-slate-200'
+          } backdrop-blur-md border-t flex justify-around items-center z-40`}>
+            
+            <button 
+              onClick={() => setActiveTab('order')}
+              className={`flex flex-col items-center gap-1 text-[10px] font-semibold transition ${
+                activeTab === 'order' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+              }`}
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Job</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('track')}
+              className={`flex flex-col items-center gap-1 text-[10px] font-semibold transition ${
+                activeTab === 'track' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+              }`}
+            >
+              <Search className="w-4 h-4" />
+              <span>Track Job</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('history')}
+              className={`flex flex-col items-center gap-1 text-[10px] font-semibold transition ${
+                activeTab === 'history' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>History</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('services')}
+              className={`flex flex-col items-center gap-1 text-[10px] font-semibold transition ${
+                activeTab === 'services' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Services</span>
+            </button>
+          </div>
+
+          {/* iOS Bottom Indicator Bar */}
+          {devicePlatform === 'ios' && (
+            <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-32 h-1 bg-slate-300 dark:bg-slate-700 rounded-full z-50"></div>
+          )}
+        </div>
+      </div>
+
+      {/* DIGITAL RECEIPT MODAL */}
+      {selectedReceipt && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white text-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4 relative animate-scaleUp">
+            
+            <button 
+              onClick={() => setSelectedReceipt(null)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 font-bold text-lg"
+            >
+              &times;
+            </button>
+
+            {/* Receipt Header */}
+            <div className="text-center space-y-1 border-b pb-4">
+              <div className="w-10 h-10 rounded-xl bg-emerald-700 text-white font-black text-xl mx-auto flex items-center justify-center">
+                IZ
+              </div>
+              <h3 className="font-bold text-base text-slate-900">IZI ONE TECHNOLOGIES SERVICE</h3>
+              <p className="text-[11px] text-slate-500">Official Job Receipt & Tax Voucher</p>
+              <p className="text-[10px] text-emerald-700 font-mono font-semibold">ID: {selectedReceipt.id}</p>
+            </div>
+
+            {/* Receipt Table Details */}
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between py-1 border-b border-slate-100">
+                <span className="text-slate-500">Date & Time:</span>
+                <span className="font-medium">{selectedReceipt.date}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-100">
+                <span className="text-slate-500">Customer Name:</span>
+                <span className="font-bold">{selectedReceipt.customer}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-100">
+                <span className="text-slate-500">Service Rendered:</span>
+                <span className="font-bold text-emerald-800">{selectedReceipt.service}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-100">
+                <span className="text-slate-500">Fulfilment Method:</span>
+                <span className="font-medium capitalize">{selectedReceipt.deliveryType}</span>
+              </div>
+              <div className="flex justify-between py-2 font-black text-sm text-slate-900">
+                <span>Total Paid / Due:</span>
+                <span className="text-emerald-700">₦{selectedReceipt.amount.toLocaleString()}</span>
+              </div>
+            </div>
+
+            {/* Mock QR Code for authentication */}
+            <div className="bg-slate-50 p-3 rounded-2xl flex items-center gap-3 border border-slate-200">
+              <div className="w-12 h-12 bg-slate-900 p-1 rounded-lg flex flex-wrap gap-0.5 shrink-0">
+                {[...Array(16)].map((_, i) => (
+                  <div key={i} className={`w-2 h-2 ${i % 2 === 0 ? 'bg-white' : 'bg-transparent'}`} />
+                ))}
+              </div>
+              <div className="text-[10px] text-slate-500">
+                <p className="font-bold text-slate-700">Digital Verification</p>
+                <p>Present this receipt upon pickup or delivery verification.</p>
+              </div>
+            </div>
+
+            {/* Receipt Actions */}
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <button 
+                onClick={() => { alert('Receipt printed / saved as PDF!'); setSelectedReceipt(null); }}
+                className="py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow"
+              >
+                <Download className="w-3.5 h-3.5" /> Save PDF
+              </button>
+              <button 
+                onClick={() => openWhatsApp(selectedReceipt)}
+                className="py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow"
+              >
+                <Share2 className="w-3.5 h-3.5" /> Share
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
